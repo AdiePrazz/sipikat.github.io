@@ -746,7 +746,12 @@ function fmtWaktu(ms){
 }
 function showHasil(cls, html){ var h = $('ck_hasil'); h.className = 'hasil ' + cls; h.innerHTML = html; h.hidden = false; }
 function unduhHtml(j){
-  if(!j.unduh) return '<p class="when" style="margin:12px 0 0">Dokumen Model A dapat diunduh setelah petugas KPU memproses tanggapan Anda.</p>';
+  if(!j.unduh){
+    var msg = j.status === 'Ditolak'
+      ? 'Dokumen Model A tidak dapat diunduh karena tanggapan tidak dapat diproses.'
+      : 'Dokumen Model A dapat diunduh setelah status tanggapan Anda Selesai.';
+    return '<p class="when" style="margin:12px 0 0">' + msg + '</p>';
+  }
   return '<div class="unduh"><div class="fld"><label for="ck_nik16">Dokumen Model A siap diunduh. Untuk keamanan, masukkan NIK lengkap pemberi masukan (16 digit).</label><input type="text" id="ck_nik16" inputmode="numeric" maxlength="16" placeholder="16 digit NIK" autocomplete="off"></div><div><button class="btn primary" type="button" id="ck_unduh">Unduh PDF Model A</button></div><div class="err" id="ck_unduh_msg" role="alert"></div></div>';
 }
 function bindUnduh(ticket){
@@ -766,16 +771,24 @@ function bindUnduh(ticket){
       .then(function(){ b.disabled = false; b.textContent = 'Unduh PDF Model A'; });
   };
 }
+function resetCek(){
+  var f = $('cekForm'), h = $('ck_hasil');
+  if(f) f.reset();
+  if(h){ h.hidden = true; h.innerHTML = ''; h.className = 'hasil'; }
+}
 function initCek(){
   $('ck_nik4').addEventListener('input', function(e){ e.target.value = e.target.value.replace(/\D/g, ''); });
   $('ck_ticket').addEventListener('input', function(e){ e.target.value = e.target.value.toUpperCase().replace(/\s/g, ''); });
+  $('view-cek').addEventListener('click', function(e){
+    if(e.target.closest && e.target.closest('a[href="#formulir"]')) resetCek();
+  });
   $('cekForm').addEventListener('submit', function(e){
     e.preventDefault();
     var t = $('ck_ticket').value.trim().toUpperCase(), n = $('ck_nik4').value.trim(), btn = $('ck_btn');
     if(!/^PDPB-\d{8}-[A-Z2-9]{4}$/.test(t) || !/^\d{4}$/.test(n)){ showHasil('gagal', 'Periksa kembali nomor tiket (contoh PDPB-20261027-ABCD) dan 4 digit terakhir NIK.'); return; }
     if(!/^https:\/\//.test(ENDPOINT)){ showHasil('gagal', 'Pengecekan belum tersedia karena alamat server belum diatur.'); return; }
     btn.disabled = true; btn.textContent = 'Memeriksa...'; $('ck_hasil').hidden = true;
-    fetch(ENDPOINT + '?action=status&ticket=' + encodeURIComponent(t) + '&nik4=' + encodeURIComponent(n))
+    fetch(ENDPOINT + '?action=status&ticket=' + encodeURIComponent(t) + '&nik4=' + encodeURIComponent(n) + '&_=' + Date.now())
       .then(function(r){ return r.json(); })
       .then(function(j){
         if(!j.ok){ showHasil('gagal', esc(j.message || 'Data tidak ditemukan.')); return; }
@@ -793,9 +806,11 @@ function initCek(){
   });
 }
 
-var TITLE_FORM = 'Form Tanggapan PDPB - KPU Kabupaten Malang', TITLE_CEK = 'Cek Status Tanggapan PDPB - KPU Kabupaten Malang';
+var TITLE_FORM = 'Form Tanggapan PDPB - KPU Kabupaten Malang', TITLE_CEK = 'Cek Status Tanggapan PDPB - KPU Kabupaten Malang', wasCek = false;
 function route(noScroll){
   var cek = location.hash === '#cek';
+  if(wasCek && !cek) resetCek();
+  wasCek = cek;
   $('view-form').hidden = cek; $('head-form').hidden = cek;
   $('view-cek').hidden = !cek; $('head-cek').hidden = !cek;
   $('topNav').hidden = cek;
